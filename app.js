@@ -410,11 +410,11 @@
 
   /* ---------- rewards ---------- */
   function tiersSheet() {
-    var tiers = [['Silver', 'linear-gradient(135deg,#C9D6CF 0%,#8FA39A 45%,#5B6D66 100%)', '0.40% fee, 30 min rate lock', 'Up to $2,000 a quarter'],
+    var tiers = [['Silver', 'url(images/silver.jpg) center/cover', '0.40% fee, 30 min rate lock', 'Up to $2,000 a quarter'],
       ['Gold', 'url(images/gold.jpg) center/cover', '0.25% fee, 60 min rate lock, 5 free transfers', 'Your tier'],
       ['Diamond', 'url(images/diamond.jpg) center/cover', '0.10% fee, personal manager', 'From $5,000 a quarter']];
     sheet('Tiers', tiers.map(function (t) {
-      return rowHtml('<span style="width:56px;height:38px;border-radius:8px;background:' + t[1] + ';flex:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)"></span>', t[0] + (t[0] === 'Gold' ? ' <span style="color:#FFD59A;font-size:12px;font-weight:600">· current</span>' : ''), t[2], '<span style="font-size:12px;color:#93A39B;max-width:90px;text-align:right">' + t[3] + '</span>');
+      return rowHtml('<span style="width:56px;height:38px;border-radius:8px;background:' + t[1] + ';flex:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)"></span>', t[0] + (t[0] === 'Gold' ? ' <span style="margin-left:6px;padding:2px 8px;border-radius:10px;background:rgba(255,213,154,.16);color:#FFD59A;font-size:12px;font-weight:600">Current</span>' : ''), t[2], '<span style="font-size:12px;color:#93A39B;max-width:90px;text-align:right">' + t[3] + '</span>');
     }).join('') + '<p style="margin:14px 0 0;font-size:13px;line-height:1.45;color:#93A39B">Your tier is based on how much you exchange each quarter. You need $1,820 more to reach Diamond.</p>');
   }
   bind('[data-act="tiers"]', tiersSheet);
