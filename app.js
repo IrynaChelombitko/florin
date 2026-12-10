@@ -193,7 +193,7 @@
   function notificationsSheet() {
     var items = [['Your rate alert is close', 'EUR per USD is 0.9512, your alert is at ' + (S.alert ? S.alert.toFixed(4) : '0.9607'), '#9CEBB4'],
       ['Omar checked your order', '1,000 USD to 951.20 EUR, today 16:09', '#9DBDF2'], ['You reached Gold', 'Your exchange fee is now 0.25%', '#FFD59A']];
-    sheet('Notifications', items.map(function (n) { return rowHtml('<span style="width:10px;height:10px;border-radius:5px;background:' + n[2] + ';flex:none"></span>', n[0], n[1], ''); }).join(''));
+    sheet('Notifications', items.map(function (n) { return rowHtml('<span style="width:10px;height:10px;border-radius:5px;background:' + n[2] + ';flex:none"></span>', n[0], n[1], ''); }).join('') + ctaHtml('See all activity', 'data-all'), function (sh) { $('[data-all]', sh).onclick = function () { location.href = 'activity.html'; }; });
     var dot = $('[data-act="notifications"] span'); if (dot) dot.style.display = 'none';
   }
   function bind(sel, fn) { $$(sel).forEach(function (el) { el.setAttribute('data-bound', ''); el.style.cursor = 'pointer'; el.addEventListener('click', function (e) { e.preventDefault(); fn(el, e); }); }); }
@@ -578,7 +578,7 @@
     $('[data-wallet-rate]').textContent = rate(cur, other).toFixed(4);
     var ex = $('a[href="exchange.html"]'); if (ex) ex.setAttribute('href', 'exchange.html?from=' + cur);
     if (cur !== 'USD') {
-      var rows = $$('h2 ~ div');
+      var rows = $$('[data-txn]');
       var swapTile = rows[1] ? rows[1].firstElementChild.outerHTML : '';
       var data = cur === 'EUR'
         ? [[swapTile, 'Exchanged from USD', 'Today 16:09', '+€951.20', true], ['images/ruth.jpg', 'Ruth Keane', 'Received, Monday', '+€60.00', true], ['images/ama.jpg', 'Ama Owusu', 'Sent, last week', '−€25.00', false]]
@@ -646,11 +646,11 @@
   }
 
   /* ---------- transaction details ---------- */
-  if (PAGE === 'wallet') {
-    $$('h2 ~ div').forEach(function (r) {
+  if (PAGE === 'wallet' || PAGE === 'activity') {
+    $$('[data-txn]').forEach(function (r) {
       r.style.cursor = 'pointer'; r.setAttribute('role', 'button'); r.tabIndex = 0;
       r.addEventListener('click', function () {
-        var title = r.children[1].firstElementChild.textContent, sub = r.children[1].lastElementChild.textContent, amt = r.lastElementChild.textContent;
+        var last = r.lastElementChild, amtEl = last.tagName === 'DIV' ? last.firstElementChild : last; var title = r.children[1].firstElementChild.textContent, sub = r.children[1].lastElementChild.textContent, amt = amtEl.textContent;
         var lead = r.firstElementChild.outerHTML;
         sheet('Transaction', '<div style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:6px 0 16px">' + lead.replace(/width: 40px; height: 40px/g, 'width: 56px; height: 56px').replace(/border-radius: 20px/, 'border-radius: 28px') +
           '<span style="font:700 34px \'Funnel Display\',sans-serif;color:' + (amt.charAt(0) === '+' ? '#9CEBB4' : '#EEF3EE') + '">' + amt + '</span><span style="font-size:15px">' + title + '</span></div>' +
@@ -693,6 +693,32 @@
       });
     });
   }
+
+
+  /* ---------- activity filters ---------- */
+  if (PAGE === 'activity') (function () {
+    var kind = 'all', q = '';
+    function filter() {
+      $$('[data-txn]').forEach(function (r) {
+        var ok = (kind === 'all' || r.getAttribute('data-kind') === kind) && (!q || r.textContent.toLowerCase().indexOf(q) >= 0);
+        r.style.display = ok ? 'flex' : 'none';
+      });
+      $$('[data-group]').forEach(function (g) {
+        var n = g.nextElementSibling, any = false;
+        while (n && !n.hasAttribute('data-group')) { if (n.hasAttribute('data-txn') && n.style.display !== 'none') any = true; n = n.nextElementSibling; }
+        g.style.display = any ? 'block' : 'none';
+      });
+    }
+    $$('[data-kindchip]').forEach(function (c) {
+      c.style.cursor = 'pointer';
+      c.addEventListener('click', function () {
+        kind = c.getAttribute('data-kindchip');
+        $$('[data-kindchip]').forEach(function (x) { var on = x === c; x.style.background = on ? '#EEF3EE' : 'transparent'; x.style.color = on ? '#0C1512' : '#EEF3EE'; x.style.border = on ? 'none' : '1px solid #2E403A'; x.style.fontWeight = on ? '600' : '400'; });
+        filter();
+      });
+    });
+    makeSearch($('[data-search="activity"]'), function (v) { q = v; filter(); });
+  })();
 
   /* ---------- everything else that has no screen yet ---------- */
   $$('a[href="#"], button').forEach(function (el) {
