@@ -98,8 +98,10 @@
     $$('[data-bal]').forEach(function (el) {
       var k = el.getAttribute('data-bal');
       if (el.hasAttribute('data-bal-lock')) return;
-      if (k === 'total') el.textContent = '$' + fmt(total());
-      else if (S[k] != null) el.textContent = SYM[k.toUpperCase()] + fmt(S[k]);
+      var txt = k === 'total' ? '$' + fmt(total()) : (S[k] != null ? SYM[k.toUpperCase()] + fmt(S[k]) : null);
+      if (txt == null) return;
+      if (el.hasAttribute('data-dec')) { var i = txt.lastIndexOf('.'); el.innerHTML = txt.slice(0, i) + '<span style="font-size:' + Math.round(parseFloat(getComputedStyle(el).fontSize) * 0.58) + 'px;opacity:.85">' + txt.slice(i) + '</span>'; }
+      else el.textContent = txt;
     });
     $$('[data-alert-chip]').forEach(function (el) {
       if (S.alert) { var last = el.lastChild; if (last && last.nodeType === 3) last.textContent = 'Alert at ' + S.alert.toFixed(4); }
@@ -498,6 +500,100 @@
     });
     bind('[data-act="set-alert"]', function () { S.alert = target; save(); toast('Alert set for ' + target.toFixed(4)); setTimeout(function () { location.href = 'home.html'; }, 900); });
     paint();
+  })();
+
+
+  /* ---------- currency deck (coverflow) ---------- */
+  var deckEl = $('[data-deck]');
+  if (deckEl && !deckEl.closest('[aria-hidden="true"]')) (function () {
+    var slots = $$('[data-slot]', deckEl);
+    var POS = [
+      'translateX(-176px) translateZ(-150px) rotateY(38deg)',
+      'none',
+      'translateX(176px) translateZ(-150px) rotateY(-38deg)'
+    ];
+    var GLOW = { USD: '#2F7A55', EUR: '#3A62A8', GBP: '#7A4E96' };
+    var order = slots.map(function (s) { return s.getAttribute('data-cur'); });   // [left, center, right]
+    if (S.deck && S.deck.length === 3) order = S.deck.slice();
+    var byCur = {}; slots.forEach(function (s) { byCur[s.getAttribute('data-cur')] = s; });
+    function paint() {
+      order.forEach(function (c, i) {
+        var el = byCur[c];
+        el.style.transform = POS[i];
+        el.style.filter = i === 1 ? 'none' : 'brightness(0.62) saturate(0.85)';
+        el.style.zIndex = i === 1 ? 3 : 1;
+        el.setAttribute('href', 'wallet.html?cur=' + c);
+        el.setAttribute('tabindex', i === 1 ? '0' : '-1');
+      });
+      $$('[data-dot]', deckEl).forEach(function (d, i) {
+        var on = d.getAttribute('data-dot') === order[1];
+        d.style.width = on ? '18px' : '6px'; d.style.background = on ? '#EEF3EE' : '#3A4C45';
+      });
+      var g = $('[data-deck-glow]', deckEl); if (g) g.style.background = GLOW[order[1]];
+      S.deck = order.slice(); save();
+    }
+    // dots show fixed currency order; map clicks to that currency
+    $$('[data-dot]', deckEl).forEach(function (d) { d.style.cursor = 'pointer'; d.style.padding = '0'; });
+    function next() { order = [order[1], order[2], order[0]]; paint(); }
+    function prev() { order = [order[2], order[0], order[1]]; paint(); }
+    function bringToFront(c) { var guard = 0; while (order[1] !== c && guard++ < 3) next(); }
+    slots.forEach(function (el) {
+      el.addEventListener('click', function (e) {
+        var c = el.getAttribute('data-cur');
+        if (c !== order[1] || moved) { e.preventDefault(); if (!moved) { if (c === order[2]) next(); else prev(); } }
+      });
+    });
+    $$('[data-dot]', deckEl).forEach(function (d) { d.addEventListener('click', function () { bringToFront(d.getAttribute('data-dot')); }); });
+    // swipe
+    var x0 = null, moved = false;
+    deckEl.addEventListener('pointerdown', function (e) { x0 = e.clientX; moved = false; });
+    deckEl.addEventListener('pointerup', function (e) {
+      if (x0 == null) return; var dx = e.clientX - x0; x0 = null;
+      if (Math.abs(dx) > 35) { moved = true; if (dx < 0) next(); else prev(); setTimeout(function () { moved = false; }, 50); }
+    });
+    deckEl.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') next(); if (e.key === 'ArrowLeft') prev(); });
+    // light follows the pointer on the front card
+    deckEl.addEventListener('pointermove', function (e) {
+      var el = byCur[order[1]], card = el.firstElementChild, r = el.getBoundingClientRect();
+      var px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
+      if (px < 0 || px > 1 || py < 0 || py > 1) return;
+      el.style.transform = 'rotateY(' + ((px - 0.5) * 10).toFixed(1) + 'deg) rotateX(' + ((0.5 - py) * 8).toFixed(1) + 'deg)';
+      var sh = $('[data-sheen]', card); if (sh) sh.style.background = 'linear-gradient(115deg, rgba(255,255,255,0) ' + (px * 60) + '%, rgba(255,255,255,0.16) ' + (px * 60 + 14) + '%, rgba(255,255,255,0) ' + (px * 60 + 28) + '%)';
+      var hs = $('[data-holo-sheen]', card); if (hs) hs.style.transform = 'translateX(' + ((px - 0.5) * 50).toFixed(0) + 'px)';
+    });
+    deckEl.addEventListener('pointerleave', function () { byCur[order[1]].style.transform = 'none'; });
+    paint();
+  })();
+
+  /* ---------- wallet for any currency ---------- */
+  if (PAGE === 'wallet') (function () {
+    var m = /cur=(USD|EUR|GBP)/.exec(location.search), cur = m ? m[1] : 'USD';
+    var NAMES = { USD: 'US Dollar', EUR: 'Euro', GBP: 'British Pound' };
+    $$('[data-wallet-card]').forEach(function (c) { c.style.display = c.getAttribute('data-wallet-card') === cur ? 'block' : 'none'; });
+    $('[data-wallet-title]').textContent = NAMES[cur];
+    var other = cur === 'USD' ? 'EUR' : 'USD';
+    $('[data-wallet-pair]').textContent = '1 ' + cur + ' in ' + other;
+    $('[data-wallet-rate]').textContent = rate(cur, other).toFixed(4);
+    var ex = $('a[href="exchange.html"]'); if (ex) ex.setAttribute('href', 'exchange.html?from=' + cur);
+    if (cur !== 'USD') {
+      var rows = $$('h2 ~ div');
+      var swapTile = rows[1] ? rows[1].firstElementChild.outerHTML : '';
+      var data = cur === 'EUR'
+        ? [[swapTile, 'Exchanged from USD', 'Today 16:09', '+€951.20', true], ['images/ruth.jpg', 'Ruth Keane', 'Received, Monday', '+€60.00', true], ['images/ama.jpg', 'Ama Owusu', 'Sent, last week', '−€25.00', false]]
+        : [['images/raj.jpg', 'Raj Mehta', 'Received, Tuesday', '+£40.00', true], [swapTile, 'Exchanged to EUR', 'Last week', '−£120.00', false], ['images/ken.jpg', 'Ken Tanaka', 'Sent, last week', '−£15.00', false]];
+      rows.slice(0, 3).forEach(function (r, i) {
+        var d = data[i]; if (!d) return;
+        var lead = r.firstElementChild;
+        var html = d[0].indexOf('images/') === 0 ? avatar(d[0], 40) : d[0];
+        var tmp = document.createElement('div'); tmp.innerHTML = html; r.replaceChild(tmp.firstElementChild, lead);
+        var title = r.children[1].firstElementChild, sub = title && title.nextElementSibling, amt = r.lastElementChild;
+        title.textContent = d[1]; if (sub) sub.textContent = d[2]; amt.textContent = d[3]; amt.style.color = d[4] ? '#9CEBB4' : '#EEF3EE';
+      });
+    }
+  })();
+  if (PAGE === 'exchange') (function () {
+    var m = /from=(USD|EUR|GBP)/.exec(location.search);
+    if (m && m[1] !== 'USD') { var b = $('[data-pick="send"]'); if (b) { b.click(); setTimeout(function () { var x = $('[data-cur="' + m[1] + '"]'); if (x) x.click(); }, 50); } }
   })();
 
   /* ---------- everything else that has no screen yet ---------- */
