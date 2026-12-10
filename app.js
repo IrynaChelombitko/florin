@@ -100,6 +100,7 @@
       if (el.hasAttribute('data-bal-lock')) return;
       var txt = k === 'total' ? '$' + fmt(total()) : (S[k] != null ? SYM[k.toUpperCase()] + fmt(S[k]) : null);
       if (txt == null) return;
+      if (S.hidden) { el.textContent = txt.charAt(0) + '••••'; return; }
       if (el.hasAttribute('data-dec')) { var i = txt.lastIndexOf('.'); el.innerHTML = txt.slice(0, i) + '<span style="font-size:' + Math.round(parseFloat(getComputedStyle(el).fontSize) * 0.58) + 'px;opacity:.85">' + txt.slice(i) + '</span>'; }
       else el.textContent = txt;
     });
@@ -195,7 +196,7 @@
     sheet('Notifications', items.map(function (n) { return rowHtml('<span style="width:10px;height:10px;border-radius:5px;background:' + n[2] + ';flex:none"></span>', n[0], n[1], ''); }).join(''));
     var dot = $('[data-act="notifications"] span'); if (dot) dot.style.display = 'none';
   }
-  function bind(sel, fn) { $$(sel).forEach(function (el) { el.addEventListener('click', function (e) { e.preventDefault(); fn(el, e); }); }); }
+  function bind(sel, fn) { $$(sel).forEach(function (el) { el.setAttribute('data-bound', ''); el.style.cursor = 'pointer'; el.addEventListener('click', function (e) { e.preventDefault(); fn(el, e); }); }); }
   bind('[data-act="add"], a[href="#add"]', addMoneySheet);
   bind('[data-act="send"], a[href="#send"]', sendSheet);
   bind('[data-act="request"]', requestSheet);
@@ -283,6 +284,7 @@
           };
         });
     });
+    window.__setSend = function (v) { input = String(v); paint(); };
     paint();
   })();
 
@@ -596,10 +598,106 @@
     if (m && m[1] !== 'USD') { var b = $('[data-pick="send"]'); if (b) { b.click(); setTimeout(function () { var x = $('[data-cur="' + m[1] + '"]'); if (x) x.click(); }, 50); } }
   })();
 
+
+  /* ---------- hide balances ---------- */
+  var EYE = '<svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor"><path d="M247.31,124.76c-.35-.79-8.82-19.58-27.65-38.41C194.57,61.26,162.88,48,128,48S61.43,61.26,36.34,86.35C17.51,105.18,9,124,8.69,124.76a8,8,0,0,0,0,6.5c.35.79,8.82,19.57,27.65,38.4C61.43,194.74,93.12,208,128,208s66.57-13.26,91.66-38.34c18.83-18.83,27.3-37.61,27.65-38.4A8,8,0,0,0,247.31,124.76ZM128,192c-30.78,0-57.67-11.19-79.93-33.25A133.47,133.47,0,0,1,25,128,133.33,133.33,0,0,1,48.07,97.25C70.33,75.19,97.22,64,128,64s57.67,11.19,79.93,33.25A133.46,133.46,0,0,1,231.05,128C223.84,141.46,192.43,192,128,192Zm0-112a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Z"></path></svg>';
+  var EYE_OFF = '<svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor"><path d="M53.92,34.62A8,8,0,1,0,42.08,45.38L61.32,66.55C25,88.84,9.38,123.2,8.69,124.76a8,8,0,0,0,0,6.5c.35.79,8.82,19.57,27.65,38.4C61.43,194.74,93.12,208,128,208a127.11,127.11,0,0,0,52.07-10.83l22,24.21a8,8,0,1,0,11.84-10.76Zm47.33,75.84,41.67,45.85a32,32,0,0,1-41.67-45.85ZM128,192c-30.78,0-57.67-11.19-79.93-33.25A133.16,133.16,0,0,1,25,128c4.69-8.79,19.66-33.39,47.35-49.38l18,19.75a48,48,0,0,0,63.66,70l14.73,16.2A112,112,0,0,1,128,192Zm6-95.43a8,8,0,0,1,3-15.72,48.16,48.16,0,0,1,38.77,42.64,8,8,0,0,1-7.22,8.71,6.39,6.39,0,0,1-.75,0,8,8,0,0,1-8-7.26A32.09,32.09,0,0,0,134,96.57Zm113.28,34.69c-.42.94-10.55,23.37-33.36,43.8a8,8,0,1,1-10.67-11.92A132.77,132.77,0,0,0,231.05,128a133.15,133.15,0,0,0-23.12-30.77C185.67,75.19,158.78,64,128,64a118.37,118.37,0,0,0-19.36,1.57A8,8,0,1,1,106,49.79,134,134,0,0,1,128,48c34.88,0,66.57,13.26,91.66,38.35,18.83,18.83,27.3,37.62,27.65,38.41A8,8,0,0,1,247.31,131.26Z"></path></svg>';
+  $$('[data-act="hide"]').forEach(function (b) { b.innerHTML = S.hidden ? EYE_OFF : EYE; b.setAttribute('aria-label', S.hidden ? 'Show balances' : 'Hide balances'); });
+  bind('[data-act="hide"]', function (b) { S.hidden = !S.hidden; save(); b.innerHTML = S.hidden ? EYE_OFF : EYE; b.setAttribute('aria-label', S.hidden ? 'Show balances' : 'Hide balances'); paintBalances(); });
+
+  /* ---------- profile details ---------- */
+  function infoRows(rows) {
+    return '<div style="border-radius:18px;background:#141F1B;border:1px solid #22322C;padding:2px 16px">' + rows.map(function (r, i) {
+      return '<div style="display:flex;justify-content:space-between;gap:12px;padding:12px 0;' + (i < rows.length - 1 ? 'border-bottom:1px solid #22322C;' : '') + 'font-size:15px"><span style="color:#93A39B">' + r[0] + '</span><span style="font-weight:600;text-align:right">' + r[1] + '</span></div>';
+    }).join('') + '</div>';
+  }
+  function bar(label, used, max, unit) {
+    var pct = Math.min(100, used / max * 100);
+    return '<div style="padding:12px 0;border-bottom:1px solid #22322C"><div style="display:flex;justify-content:space-between;font-size:15px"><span>' + label + '</span><span style="color:#93A39B">' + unit + fmt(used).replace('.00', '') + ' of ' + unit + fmt(max).replace('.00', '') + '</span></div>' +
+      '<div style="margin-top:8px;height:6px;border-radius:3px;background:#22352E"><div style="width:' + pct + '%;height:6px;border-radius:3px;background:linear-gradient(90deg,#9CEBB4,#D7F27C)"></div></div></div>';
+  }
+  if (PAGE === 'profile') {
+    var rowsP = $$('div').filter(function (d) { return ['50px', '54px'].indexOf(d.style.height) >= 0 && !d.closest('a'); });
+    rowsP.forEach(function (r) {
+      var t = (r.innerText || '').split('\n')[0].trim();
+      var fn = {
+        'Personal details': function () { sheet('Personal details', infoRows([['Name', 'Maya Brooks'], ['Email', 'maya.brooks@mail.com'], ['Phone', '+1 (415) 555 0128'], ['Address', '1180 Valencia St, San Francisco']]) + ctaHtml('Edit details', 'data-edit'), function (sh) { $('[data-edit]', sh).onclick = function () { closeSheet(); toast('Details saved'); }; }); },
+        'Payment methods': function () { sheet('Payment methods', [['Visa ending 4417', 'Default for adding money'], ['Apple Pay', 'Instant'], ['Bank account ending 0912', 'Chase, 1 to 2 business days']].map(function (m, i) { return rowHtml('<span style="width:42px;height:30px;border-radius:7px;flex:none;background:' + ['linear-gradient(135deg,#3B7C5B,#1E4433)', '#EEF3EE', 'linear-gradient(135deg,#3A63A0,#1E3354)'][i] + '"></span>', m[0], m[1], i === 0 ? '<span style="font-size:12px;color:#9CEBB4;font-weight:600">Default</span>' : ''); }).join('') + ctaHtml('Add a payment method', 'data-add'), function (sh) { $('[data-add]', sh).onclick = function () { closeSheet(); toast('Card added'); }; }); },
+        'Limits': function () { sheet('Limits', bar('Exchanges this month', 3180, 10000, '$') + bar('Sending this month', 45.5, 5000, '$') + bar('Adding money today', 250, 2500, '$') + '<p style="margin:14px 0 0;font-size:13px;color:#93A39B">Limits reset on the first of each month. Diamond members get higher limits.</p>'); }
+      }[t];
+      if (fn) { r.style.cursor = 'pointer'; r.setAttribute('role', 'button'); r.tabIndex = 0; r.addEventListener('click', fn); }
+    });
+    bind('[aria-label="Edit profile"]', function () { var r = rowsP.filter(function (x) { return /Personal details/.test(x.innerText); })[0]; if (r) r.click(); });
+  }
+
+  /* ---------- rewards perks ---------- */
+  if (PAGE === 'rewards') {
+    var PERKS = {
+      'Exchange fee': ['0.25% on every pair', 'Gold members pay 0.25% on every exchange. Silver pays 0.40%, Diamond pays 0.10%.'],
+      'Rate lock': ['60 minutes', 'Lock a quote for up to an hour while you check the details. The rate will not change even if the market moves.'],
+      'Free transfers': ['3 of 5 left this year', 'Send money to anyone with a Florin account for free. Free transfers reset on January 1.'],
+      'Personal manager': ['Unlocks at Diamond', 'A named person on our team who knows your account and helps with larger exchanges. Reach Diamond to unlock it.']
+    };
+    $$('div').filter(function (d) { return d.style.height === '54px'; }).forEach(function (r) {
+      var t = (r.innerText || '').split('\n')[0].trim(), p = PERKS[t]; if (!p) return;
+      r.style.cursor = 'pointer'; r.setAttribute('role', 'button'); r.tabIndex = 0;
+      r.addEventListener('click', function () { sheet(t, '<p style="margin:0;font:700 26px \'Funnel Display\',sans-serif">' + p[0] + '</p><p style="margin:10px 0 0;font-size:15px;line-height:1.5;color:#C8D4CD">' + p[1] + '</p>' + ctaHtml('See all tiers', 'data-tiers'), function (sh) { $('[data-tiers]', sh).onclick = function () { closeSheet(); setTimeout(tiersSheet, 320); }; }); });
+    });
+  }
+
+  /* ---------- transaction details ---------- */
+  if (PAGE === 'wallet') {
+    $$('h2 ~ div').forEach(function (r) {
+      r.style.cursor = 'pointer'; r.setAttribute('role', 'button'); r.tabIndex = 0;
+      r.addEventListener('click', function () {
+        var title = r.children[1].firstElementChild.textContent, sub = r.children[1].lastElementChild.textContent, amt = r.lastElementChild.textContent;
+        var lead = r.firstElementChild.outerHTML;
+        sheet('Transaction', '<div style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:6px 0 16px">' + lead.replace(/width: 40px; height: 40px/g, 'width: 56px; height: 56px').replace(/border-radius: 20px/, 'border-radius: 28px') +
+          '<span style="font:700 34px \'Funnel Display\',sans-serif;color:' + (amt.charAt(0) === '+' ? '#9CEBB4' : '#EEF3EE') + '">' + amt + '</span><span style="font-size:15px">' + title + '</span></div>' +
+          infoRows([['When', (function (w) { return w.charAt(0).toUpperCase() + w.slice(1); })(sub.replace(/^[A-Za-z]+, /, ''))], ['Status', 'Completed'], ['Reference', 'FL-' + (Math.abs(title.length * 7919) % 900000 + 100000)]]) +
+          '<div style="display:flex;gap:8px"><button data-rep style="margin-top:18px;flex:1;height:54px;border-radius:27px;border:none;background:linear-gradient(135deg,#9CEBB4 0%,#D7F27C 100%);color:#0C1512;font:700 16px \'Funnel Sans\',sans-serif;cursor:pointer">Repeat</button><button data-help style="margin-top:18px;flex:1;height:54px;border-radius:27px;border:1px solid #2E403A;background:#141F1B;color:#EEF3EE;font:600 16px \'Funnel Sans\',sans-serif;cursor:pointer">Get help</button></div>',
+          function (sh) { $('[data-rep]', sh).onclick = function () { closeSheet(); setTimeout(sendSheet, 320); }; $('[data-help]', sh).onclick = function () { location.href = 'support.html'; }; });
+      });
+    });
+  }
+
+  /* ---------- sign up extras ---------- */
+  if (PAGE === 'signup') {
+    var ccBtn = $$('button').filter(function (b) { return /^\+\d/.test(b.textContent.trim()); })[0];
+    if (ccBtn) {
+      ccBtn.setAttribute('data-bound', ''); ccBtn.style.cursor = 'pointer';
+      ccBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        var list = [['United States', '+1'], ['United Kingdom', '+44'], ['Germany', '+49'], ['Poland', '+48'], ['Ukraine', '+380'], ['Spain', '+34']];
+        sheet('Country code', list.map(function (c) { return rowHtml('', c[0], '', '<span style="color:#93A39B">' + c[1] + '</span>', 'data-cc="' + c[1] + '"'); }).join(''), function (sh) {
+          $$('[data-cc]', sh).forEach(function (x) { x.onclick = function () { ccBtn.firstChild.textContent = x.getAttribute('data-cc'); closeSheet(); }; });
+        });
+      });
+    }
+    $$('a[href="#"]').forEach(function (a) {
+      if (!/Terms|Privacy/.test(a.textContent)) return;
+      a.setAttribute('data-bound', '');
+      a.addEventListener('click', function (e) { e.preventDefault(); sheet(a.textContent, '<p style="margin:0;font-size:15px;line-height:1.55;color:#C8D4CD">This is a concept prototype. In the real app this page would hold the full ' + a.textContent.toLowerCase() + '. Florin and every name, person and amount here are invented.</p>'); });
+    });
+  }
+
+
+  if (PAGE === 'exchange') {
+    $$('[data-quick-amt]').forEach(function (b) {
+      b.style.cursor = 'pointer';
+      b.addEventListener('click', function () {
+        var code = $('[data-cur-code="send"]').textContent.trim(), k = b.getAttribute('data-quick-amt');
+        var max = Math.floor(bal(code) / (1 + FEE) * 100) / 100;
+        var v = k === 'max' ? max : Math.floor(bal(code) * (+k) / 100 * 100) / 100;
+        window.__setSend && window.__setSend(v.toFixed(2));
+      });
+    });
+  }
+
   /* ---------- everything else that has no screen yet ---------- */
   $$('a[href="#"], button').forEach(function (el) {
     if (el.closest('[data-sheet]') || el.closest('[aria-hidden="true"]')) return;
-    if (el.hasAttribute('data-act') || el.hasAttribute('data-key') || el.hasAttribute('data-pick') || el.hasAttribute('data-article') || el.getAttribute('role') === 'switch') return;
+    if (el.hasAttribute('data-act') || el.hasAttribute('data-bound') || el.hasAttribute('data-key') || el.hasAttribute('data-pick') || el.hasAttribute('data-article') || el.hasAttribute('data-quick-amt') || el.getAttribute('role') === 'switch') return;
     el.style.cursor = 'pointer';
     el.addEventListener('click', function (e) {
       if (e.defaultPrevented) return;
