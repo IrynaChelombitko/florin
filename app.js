@@ -624,7 +624,7 @@
       '<div style="margin-top:8px;height:6px;border-radius:3px;background:#22352E"><div style="width:' + pct + '%;height:6px;border-radius:3px;background:linear-gradient(90deg,#9CEBB4,#D7F27C)"></div></div></div>';
   }
   if (PAGE === 'profile') {
-    var rowsP = $$('div').filter(function (d) { return ['50px', '54px'].indexOf(d.style.height) >= 0 && !d.closest('a'); });
+    var rowsP = $$('div').filter(function (d) { return ['47px', '50px', '54px'].indexOf(d.style.height) >= 0 && !d.closest('a'); });
     rowsP.forEach(function (r) {
       var t = (r.innerText || '').split('\n')[0].trim();
       var fn = {
