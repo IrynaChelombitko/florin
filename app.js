@@ -553,6 +553,8 @@
       });
     });
     $$('[data-dot]', deckEl).forEach(function (d) { d.addEventListener('click', function () { bringToFront(d.getAttribute('data-dot')); }); });
+    slots.forEach(function (el) { el.setAttribute('draggable', 'false'); el.addEventListener('dragstart', function (e) { e.preventDefault(); }); });
+    $$('img', deckEl).forEach(function (im) { im.setAttribute('draggable', 'false'); });
     // swipe
     var x0 = null, moved = false;
     deckEl.addEventListener('pointerdown', function (e) { x0 = e.clientX; moved = false; });
