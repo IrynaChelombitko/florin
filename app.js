@@ -568,7 +568,7 @@
       if (px < 0 || px > 1 || py < 0 || py > 1) return;
       el.style.transform = 'rotateY(' + ((px - 0.5) * 10).toFixed(1) + 'deg) rotateX(' + ((0.5 - py) * 8).toFixed(1) + 'deg)';
       var sh = $('[data-sheen]', card); if (sh) sh.style.background = 'linear-gradient(115deg, rgba(255,255,255,0) ' + (px * 60) + '%, rgba(255,255,255,0.16) ' + (px * 60 + 14) + '%, rgba(255,255,255,0) ' + (px * 60 + 28) + '%)';
-      var hs = $('[data-holo-sheen]', card); if (hs) hs.style.transform = 'translateX(' + ((px - 0.5) * 50).toFixed(0) + 'px)';
+      var hs = $('[data-holo-sheen]', card); if (hs) hs.style.transform = 'translateY(' + ((py - 0.5) * 140 + 30).toFixed(0) + 'px)';
     });
     deckEl.addEventListener('pointerleave', function () { byCur[order[1]].style.transform = 'none'; });
     paint();
